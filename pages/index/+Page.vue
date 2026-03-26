@@ -44,6 +44,7 @@
         <button
           class="swatch-btn lock-btn"
           :class="{ locked: swatch.locked }"
+          :style="getSwatchBtnStyle(swatch.hex, swatch.locked)"
           @click="toggleLock(i)"
           :title="swatch.locked ? 'Unlock' : 'Lock'"
         >
@@ -60,6 +61,7 @@
         <button
           v-if="palette.length > 3"
           class="swatch-btn remove-btn"
+          :style="getSwatchBtnStyle(swatch.hex)"
           @click="removeSwatch(i)"
           title="Remove"
         >
@@ -215,6 +217,7 @@ interface SavedPalette {
   name: string
   harmony: Harmony
   colors: string[]
+  locks: boolean[]
   savedAt: number
 }
 
@@ -280,6 +283,14 @@ function getTextColor(hex: string): string {
   return getLuminance(hex) > 0.35 ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.88)'
 }
 
+function getSwatchBtnStyle(hex: string, locked = false) {
+  if (locked) return { background: 'rgba(255,255,255,0.92)', color: '#1a1a1a' }
+  const light = getLuminance(hex) > 0.35
+  return light
+    ? { background: 'rgba(0,0,0,0.12)', color: 'rgba(0,0,0,0.6)' }
+    : { background: 'rgba(255,255,255,0.18)', color: 'rgba(255,255,255,0.85)' }
+}
+
 function jitter(val: number, range: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val + (Math.random() - 0.5) * range))
 }
@@ -314,15 +325,15 @@ function buildHues(harmony: Harmony, base: number, count: number): number[] {
 function generatePalette(count: number, harmony: Harmony): string[] {
   const baseHue   = Math.random() * 360
   const baseSat   = 48 + Math.random() * 26
-  const baseLight = 38 + Math.random() * 22
+  const baseLight = 8 + Math.random() * 66
   const rawHues   = buildHues(harmony, baseHue, count)
 
   return rawHues.map((rawH, i) => {
     const h = ((rawH % 360) + 360) % 360
     if (harmony === 'monochromatic') {
-      return hslToHex(h, jitter(baseSat, 8, 30, 80), 18 + (i / Math.max(count - 1, 1)) * 58)
+      return hslToHex(h, jitter(baseSat, 8, 30, 80), 4 + (i / Math.max(count - 1, 1)) * 80)
     }
-    return hslToHex(h, jitter(baseSat, 14, 32, 82), jitter(baseLight, 20, 20, 74))
+    return hslToHex(h, jitter(baseSat, 14, 32, 82), jitter(baseLight, 44, 4, 92))
   })
 }
 
@@ -418,6 +429,7 @@ function savePalette() {
     name:     `${harmonyLabel} ${count}`,
     harmony:  activeHarmony.value,
     colors:   palette.value.map(s => s.hex),
+    locks:    palette.value.map(s => s.locked),
     savedAt:  Date.now(),
   }
   saved.value = [entry, ...saved.value]
@@ -428,7 +440,7 @@ function savePalette() {
 
 function loadPalette(entry: SavedPalette) {
   activeHarmony.value = entry.harmony
-  palette.value = entry.colors.map(makeSwatch)
+  palette.value = entry.colors.map((hex, i) => ({ ...makeSwatch(hex), locked: entry.locks?.[i] ?? false }))
   showLibrary.value = false
 }
 
@@ -541,7 +553,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 .swatch-btn:hover { background: rgba(255,255,255,0.32); }
 .lock-btn { left: 50%; transform: translateX(-50%); }
-.lock-btn.locked { background: rgba(255,255,255,0.92); color: #1a1a1a; }
 .remove-btn { right: 9px; top: 9px; width: 26px; height: 26px; border-radius: 8px; }
 
 /* ── Color info ── */
